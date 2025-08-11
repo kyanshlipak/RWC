@@ -536,11 +536,11 @@ emissions_correlation_df
 
 results = []
 
-for cbsa in cbsa_list:
-    df_cbsa = pm_mortality_data_df_2020[pm_mortality_data_df_2020["CBSA"] == cbsa]
+for MSA in cbsa_list:
+    df_cbsa = pm_mortality_data_df_2020[pm_mortality_data_df_2020["CBSA"] == MSA]
      
     summed = df_cbsa[["Attributable_Mortality", "Attributable_Mortality_lower", "Attributable_Mortality_upper"]].sum()/df_cbsa['Total'].sum() * 100_000
-    summed["CBSA"] = cbsa
+    summed["CBSA"] = MSA
     
     results.append(summed)
 
