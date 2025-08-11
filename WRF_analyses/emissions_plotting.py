@@ -240,7 +240,7 @@ print("\n\n EMISSIONS by state \n", emis_state)
 
 
 # ------------------------------------------------------------------
-# anaysis of SMOKE processed CONUS January 2016 emissions from RWC
+# anaysis of SMOKE processed CONUS January 2016 emissions from 2020 version RWC
 
 rwc_2020_new_surg =  xr.open_dataset('../SMOKE_sensitivity_analyses/2020_new_surrogates_avg.nc')
 
@@ -267,13 +267,6 @@ def add_pm25(dataset):
 
 rwc_2020_new_surg = add_pm25(rwc_2020_new_surg)
 
-
-seconds_in_a_day = 24 * 60 * 60  # Number of seconds in a day
-days_in_month = 31  # Approximate days in a month (adjust if necessary)
-seconds_in_a_month = seconds_in_a_day * days_in_month
-grams_to_tons = 1 / 1_000_000  # Conversion factor from grams to tons
-gps_to_tons = seconds_in_a_month * grams_to_tons
-rwc_2020_new_surg['PM25_total_tons'] = rwc_2020_new_surg['PM25_total'] * gps_to_tons
 
 rwc_2020_july =  xr.open_dataset('../SMOKE_sensitivity_analyses/rwc_2020_SMOKE_avg_201607.nc')
 
