@@ -16,7 +16,7 @@ reader = shpreader.Reader(dirr + 'counties/countyl010g.shp')
 counties = list(reader.geometries())
 COUNTIES = cfeature.ShapelyFeature(counties, ccrs.PlateCarree())
 
-
+population_df = pd.read_csv(dirr + 'USA_100_NOFILL.txt', delimiter='\t', header=None, skiprows=25)
 detached_housing_df = pd.read_csv(dirr + 'USA_135_NOFILL.txt', delimiter='\t', header=None, skiprows=16)
 unit_housing_df = pd.read_csv(dirr + 'USA_136_NOFILL.txt', delimiter='\t', header=None, skiprows=16)
 NLCD_low_intensity_df = pd.read_csv(dirr + 'USA_300_NOFILL.txt', delimiter='\t', header=None, skiprows=2)
@@ -32,7 +32,7 @@ def pandas_to_ndarray(df, num_rows, num_cols, data = 6, row_col = 2, col_col = 3
 
     return numpy_array
 
-
+population_ndarray_surg = pandas_to_ndarray(population_df, num_rows = 1008, num_cols = 1332, data = 4)
 NLCD_low_intensity_ndarray_surg = pandas_to_ndarray(NLCD_low_intensity_df, num_rows = 1008, num_cols = 1332, data = 4)
 detached_housing_ndarray_surg = pandas_to_ndarray(detached_housing_df, num_rows = 1332, num_cols = 1548, data = 4)
 unit_housing_ndarray_surg = pandas_to_ndarray(unit_housing_df, num_rows = 1332, num_cols = 1548, data = 4)
@@ -85,7 +85,7 @@ lon_2020, lat_2020 = map_lat_lon(
 counties_gdf = gpd.read_file(dirr + 'counties/tl_2024_us_county.shp')
 
 
-def plot_gdf_in_county(data, bounds, lat_2016, lon_2016, counties_gdf, county_name, statefp, vs, label, title):
+def plot_gdf_in_county(data, bounds, lat_2016, lon_2016, counties_gdf, county_name, statefp, vs, label, title, cmap = 'viridis_r'):
     """
     Plot a GeoDataFrame clipped to a specific county.
 
@@ -146,7 +146,7 @@ def plot_gdf_in_county(data, bounds, lat_2016, lon_2016, counties_gdf, county_na
     plt.figure(figsize=(8, 6))
     ax = plt.subplot(111, projection=ccrs.PlateCarree())
     gdf_clipped.plot(
-        column='data', cmap='viridis', legend=False, ax=ax, transform=ccrs.PlateCarree(),
+        column='data', cmap=cmap, legend=False, ax=ax, transform=ccrs.PlateCarree(),
         vmin=vs[0], vmax=vs[1]  # Set min and max values for the colormap
     )
     # Add county boundary
@@ -169,21 +169,20 @@ def plot_gdf_in_county(data, bounds, lat_2016, lon_2016, counties_gdf, county_na
     import matplotlib.colors as mcolors
     norm = mcolors.Normalize(vmin=vs[0], vmax=vs[1])
 
-    cbar = plt.colorbar(plt.cm.ScalarMappable(cmap='viridis', norm=norm), ax=ax, orientation='vertical')
+    cbar = plt.colorbar(plt.cm.ScalarMappable(cmap=cmap, norm=norm), ax=ax, orientation='vertical')
     cbar.ax.tick_params(labelsize=14)  # Set the tick label size
     cbar.set_label(label, fontsize=14)  # Add a label with a specified font size
     plt.show()
     return ax
 
-
+# for chicago area
 coords = [[570,600],[865,886]]
-data1 = unit_housing_ndarray_surg[coords[0][0]+171: coords[0][1]+171, coords[1][0]+54: coords[1][1]+54] * 100
-data2 = NLCD_low_intensity_ndarray_surg[coords[0][0]:coords[0][1], coords[1][0]:coords[1][1]]
-data = data1 - data2
-data3 = detached_housing_ndarray_surg[coords[0][0]+171: coords[0][1]+171, coords[1][0]+54: coords[1][1]+54] * 100
+data_unit_housing = unit_housing_ndarray_surg[coords[0][0]+171: coords[0][1]+171, coords[1][0]+54: coords[1][1]+54] * 100
+data_low_intensity = NLCD_low_intensity_ndarray_surg[coords[0][0]:coords[0][1], coords[1][0]:coords[1][1]] * 100
+data_detached = detached_housing_ndarray_surg[coords[0][0]+171: coords[0][1]+171, coords[1][0]+54: coords[1][1]+54] * 100
+data_population = population_ndarray_surg[coords[0][0]: coords[0][1], coords[1][0]: coords[1][1]] * 100
 
-
-ax  = plot_gdf_in_county(data = data1, 
+ax  = plot_gdf_in_county(data = data_unit_housing, 
                    bounds = coords, 
                    lat_2016 = lat_2016, 
                    lon_2016 = lon_2016, 
@@ -195,7 +194,7 @@ ax  = plot_gdf_in_county(data = data1,
                     title="A Cook County Single/Dual Unit Housing Surrogate")
 
 
-ax  = plot_gdf_in_county(data = data3, 
+ax  = plot_gdf_in_county(data = data_detached, 
                    bounds = coords, 
                    lat_2016 = lat_2016, 
                    lon_2016 = lon_2016, 
@@ -206,3 +205,52 @@ ax  = plot_gdf_in_county(data = data3,
                     label="Surrogate Weighting (%)",
                     title="B Cook County Detached Housing Surrogate")
 
+ax  = plot_gdf_in_county(data = data_low_intensity, 
+                   bounds = coords, 
+                   lat_2016 = lat_2016, 
+                   lon_2016 = lon_2016, 
+                   counties_gdf = counties_gdf, 
+                   county_name = "Cook", 
+                   statefp = "17", 
+                    vs=[0, 3],
+                    label="Surrogate Weighting (%)",
+                    title="C Cook County Low Intensity Surrogate")
+
+ax  = plot_gdf_in_county(data = data_population,
+                   bounds = coords, 
+                   lat_2016 = lat_2016, 
+                   lon_2016 = lon_2016, 
+                   counties_gdf = counties_gdf, 
+                   county_name = "Cook", 
+                   statefp = "17", 
+                    vs=[0, 3],
+                    label="Surrogate Weighting (%)",
+                    title="D Cook County Population Surrogate")
+
+
+
+ax  = plot_gdf_in_county(data = data_unit_housing - data_low_intensity,
+                   bounds = coords, 
+                   lat_2016 = lat_2016, 
+                   lon_2016 = lon_2016, 
+                   counties_gdf = counties_gdf, 
+                   county_name = "Cook", 
+                   statefp = "17", 
+                    vs=[-3, 3],
+                    label="Surrogate Weighting (%)",
+                    title="E Cook County Unit Housing - Low Intensity Surrogate",
+                    cmap = 'coolwarm')
+
+
+
+ax  = plot_gdf_in_county(data = data_detached - data_low_intensity,
+                   bounds = coords, 
+                   lat_2016 = lat_2016, 
+                   lon_2016 = lon_2016, 
+                   counties_gdf = counties_gdf, 
+                   county_name = "Cook", 
+                   statefp = "17", 
+                    vs=[-3, 3],
+                    label="Surrogate Weighting (%)",
+                    title="F Cook County Detached Housing - Low Intensity Surrogate",
+                    cmap = 'coolwarm')
