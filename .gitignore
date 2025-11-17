@@ -36,4 +36,9 @@ __pycache__/
 *.atx
 *.sbn
 *.shx
+*.png
+*.svg
+*.jpg
+*.DS_Store
+*.tif
 *.tar
