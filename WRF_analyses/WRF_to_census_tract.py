@@ -129,7 +129,9 @@ grid_gdf = make_grid_gdf()
 # add RWC variables to the grid shapefile of CONUS grid
 for var in variables:
     RWC_var = (rwc_2020[var])[0,0,:,:].to_numpy().ravel()
-    grid_gdf[var] = RWC_var
+    no_rwc_var = (no_rwc[var])[0,0,:,:].to_numpy().ravel()
+
+    grid_gdf[var] = RWC_var #- no_rwc_var 
     
 grid_gdf = grid_gdf.reset_index().rename(columns={'index': 'iD'})
 
@@ -142,6 +144,12 @@ intersection = gpd.overlay(grid_gdf, merged_shapes, how='intersection')
 print(intersection.columns)
 #intersection.to_file("intersection_2020.shp")
 
+
+### Intersections distort concentrations because they combine different gridcells.
+### To calcualte the estimated concentration
+
+
+
 from shapely.geometry import Polygon
 
 # Define a function to calculate the area of a polygon
@@ -150,10 +158,11 @@ def calculate_polygon_area(polygon):
 
 for var in variables:
     intersection['fraction'] = intersection.geometry.area/(cell_size ** 2) # area of intersection / divided by area of gridcell
-    intersection['emissions_per_polygon'] = intersection[var] * intersection['fraction'] # concentration * area of gridcell
-    summed_df = intersection.groupby('GISJOIN')['emissions_per_polygon'].sum().reset_index()
-    merged_gdf = merged_gdf.merge(summed_df, on='GISJOIN')
-    merged_gdf[var] = merged_gdf['emissions_per_polygon']/merged_gdf.geometry.area * 1_000_000
-    census_tract_gdf = census_tract_gdf.merge(summed_df, on='GISJOIN')
+    intersection['concentration_per_polygon'] = intersection[var] * intersection['fraction'] # concentration * area fraction of gridcell
+    summed_df = intersection.groupby('GISJOIN')['concentration_per_polygon'].sum().reset_index() # sum of area weighted concentration fractions
+    merged_gdf_pm = merged_gdf.merge(summed_df, on='GISJOIN')
+    merged_gdf_pm[var] = merged_gdf_pm['concentration_per_polygon']/merged_gdf_pm.geometry.area * cell_size ** 2 # divide to get to meter scale
 
-census_tract_gdf.to_file("2020_tot_census_tract_pm25.shp")
+    census_tract_gdf = census_tract_gdf.merge(merged_gdf_pm[['GISJOIN', 'PM25_TOT']], on='GISJOIN')
+
+census_tract_gdf.to_file("2020_Total_census_tract_pm25.shp")
