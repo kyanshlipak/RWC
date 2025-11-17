@@ -486,7 +486,7 @@ merged_gdf_12km['PM25_RWC_2020'] = merged_gdf_12km['concentrations_per_polygon']
 census_tract_gdf_12km = census_tract_gdf.merge(merged_gdf_12km, on='GISJOIN')
 del census_tract_gdf_12km['geometry_y']
 census_tract_gdf_12km.geometry = census_tract_gdf_12km['geometry_x']
-census_tract_gdf_12km.to_file("2020_rwc_census_tract_pm25_12km.shp")
+#census_tract_gdf_12km.to_file("2020_rwc_census_tract_pm25_12km.shp")
 
 
 # get census tract level RWC PM for 36km 
@@ -499,7 +499,7 @@ merged_gdf_36km['PM25_RWC_2020'] = merged_gdf_36km['concentrations_per_polygon']
 census_tract_gdf_36km = census_tract_gdf.merge(merged_gdf_36km, on='GISJOIN')
 del census_tract_gdf_36km['geometry_y']
 census_tract_gdf_36km.geometry = census_tract_gdf_36km['geometry_x']
-census_tract_gdf_36km.to_file("2020_rwc_census_tract_pm25_36km.shp")
+#census_tract_gdf_36km.to_file("2020_rwc_census_tract_pm25_36km.shp")
 
 
 
@@ -516,7 +516,7 @@ pwc_36km = (pmgdf_36km['PM25_RWC_2020'] * pmgdf_36km['population']).sum() /  pmg
 
 print("CONUS PW average RWC 4km", pwc_4km)
 print("CONUS PW average RWC 12km", pwc_12km)
-print("CONUS PW average RWC 436m", pwc_36km)
+print("CONUS PW average RWC 36km", pwc_36km)
 
 # ====================================================================================
 # Mortality comparisons
@@ -554,7 +554,7 @@ def mortality_function(pm_mortality_data_df, relative_risk = 1.08, res = "4km"):
     pm_mortality_data_df = pm_mortality_data_df.copy(deep = True)
     pm_mortality_data_df['real_relative_risk'] = relative_risk ** (pm_mortality_data_df['PM25_RWC_2020'] / 10 /4) # divide by four because only winter
     pm_mortality_data_df['AF'] = (pm_mortality_data_df['real_relative_risk'] - 1) / pm_mortality_data_df['real_relative_risk']
-    pm_mortality_data_df['Attributable_Mortality'] = pm_mortality_data_df['Total'] * pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
+    pm_mortality_data_df['Attributable_Mortality'] = pm_mortality_data_df['population_over_25'] * pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
     pm_mortality_data_df['Attributable_Mortality_Rate'] = pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
     print(res + ": RR:", relative_risk, " - ", round(pm_mortality_data_df['Attributable_Mortality'].sum()))
     return pm_mortality_data_df
@@ -563,7 +563,7 @@ def mortality_col_only(pm_mortality_data_df, relative_risk = 1.08, res = "4km"):
     pm_mortality_data_df = pm_mortality_data_df.copy(deep = True)
     pm_mortality_data_df['real_relative_risk'] = relative_risk ** (pm_mortality_data_df['PM25_RWC_2020'] / 10 /4) # divide by four because only winter
     pm_mortality_data_df['AF'] = (pm_mortality_data_df['real_relative_risk'] - 1) / pm_mortality_data_df['real_relative_risk']
-    pm_mortality_data_df['Attributable_Mortality'] = pm_mortality_data_df['Total'] * pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
+    pm_mortality_data_df['Attributable_Mortality'] = pm_mortality_data_df['population_over_25'] * pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
     pm_mortality_data_df['Attributable_Mortality_Rate'] = pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
     print(res + ": RR:", relative_risk, " - ", round(pm_mortality_data_df['Attributable_Mortality'].sum()))
     return pm_mortality_data_df[['Attributable_Mortality', 'Attributable_Mortality_Rate']]
