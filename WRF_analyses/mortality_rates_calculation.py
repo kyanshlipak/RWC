@@ -265,6 +265,7 @@ age_bins_over_25 = ['25-29', '30-34', '35-39', '40-44', '45-49', '50-54', '55-59
 
 # Initialize a list to store the results
 mortality_rates_over_25 = []
+population_over_25 = []
 
 # Iterate over each GISJOIN census tract
 for _, row in merged_data.iterrows():
@@ -272,11 +273,13 @@ for _, row in merged_data.iterrows():
     total_mortality_over_25 = sum(row[age_bin + '_mortality'] * row[age_bin + '_population'] for age_bin in age_bins_over_25)  # Sum of mortality * population for age bins > 25
     overall_mortality_rate_over_25 = total_mortality_over_25 / total_population_over_25 if total_population_over_25 != 0 else 0  # Avoid division by zero
     mortality_rates_over_25.append(overall_mortality_rate_over_25)
+    population_over_25.append(total_population_over_25)
 
 # Add the calculated mortality rates for age > 25 to the DataFrame
 merged_data['overall_mortality_rate_over_25'] = mortality_rates_over_25
+merged_data['population_over_25'] = population_over_25
 
-
+merged_data.to_csv("health_data/merged_baseline_mortality_rate.csv")
 #______________________________________________________________________________________
 
 """
@@ -287,7 +290,7 @@ Put it all together!
 """
 
 # merge population & pollution information with mortality information
-pm_mortality_data_df_2020 =  pd.merge(rwc_census_tract_2020, mortality_data, on = "GISJOIN")
+pm_mortality_data_df_2020 =  pd.merge(rwc_census_tract_2020, merged_data, on = "GISJOIN")
 
 # calculations!
 def mortality_function(pm_mortality_data_df, relative_risk = 1.08):
@@ -296,13 +299,13 @@ def mortality_function(pm_mortality_data_df, relative_risk = 1.08):
 	# divide by four because only three months of the year
 	# 1.08 is per 10µg/m^3 so we divide by 10
 	# real realtive risk as opposed to the relative risk function(concentration)
-	pm_mortality_data_df['real_relative_risk'] = relative_risk ** (pm_mortality_data_df['2016_pm2.5'] / 10 /4) 
+	pm_mortality_data_df['real_relative_risk'] = relative_risk ** (pm_mortality_data_df['concentrat'] / 10 /4) 
 
 	# attributable fraction from relative risk
 	pm_mortality_data_df['AF'] = (pm_mortality_data_df['real_relative_risk'] - 1) / pm_mortality_data_df['real_relative_risk']
 
 	# attributable mortality using (tract population) * (tract all cause mortality rate over 25) * (RWC PM attributable fraction)
-	pm_mortality_data_df['Attributable_Mortality'] = pm_mortality_data_df['Total'] * pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
+	pm_mortality_data_df['Attributable_Mortality'] = pm_mortality_data_df['population_over_25'] * pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
 
 	# rate (population not included)
 	pm_mortality_data_df['Attributable_Mortality_Rate'] = pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
@@ -321,6 +324,385 @@ _, _ = mortality_function(pm_mortality_data_df_2020, relative_risk = 1.17) # jus
 
 
 
+pm_mortality_data_df_2020.to_pickle('pm_mortality_data_df_2020_updated_total_not_RWC.pkl')
+
+#pm_mortality_data_df_2020.to_pickle('pm_mortality_data_df_2020_updated.pkl')
+
+
+# for the Di et al. version with assuming uniform racial distribution over age in each census tract
+
+### Define relative risks
+relative_risks = {
+    'CI': ["middle", "lower", "upper"],
+    'White': [1.063, 1.060, 1.065],
+    'Black': [1.208, 1.199, 1.217],
+    'Asian': [1.096, 1.075, 1.117],
+    'Hispanic': [1.116, 1.100, 1.133],
+    'American Indian': [1.100, 1.060, 1.140]
+    }
+
+relative_risk_df = pd.DataFrame(relative_risks).set_index("CI", drop = True)
+
+
+pm_mortality_data_df_2020['di_relevant_population'] = \
+    pm_mortality_data_df_2020['Asian'] + \
+    pm_mortality_data_df_2020['Black'] + \
+    pm_mortality_data_df_2020['American Indian'] + \
+    pm_mortality_data_df_2020['Hispanic'] + \
+    pm_mortality_data_df_2020['White']
+
+di_races  = ['Asian', 'Black', 'American Indian', 'Hispanic', 'White']
+for CI in ['middle', 'upper', 'lower']:
+    race = di_races[0]
+    relative_risk = float(relative_risk_df[relative_risk_df.index == CI][race].iloc[0])
+    di_RR_weighted_sum = relative_risk *  pm_mortality_data_df_2020[race] / pm_mortality_data_df_2020['di_relevant_population']
+
+    for race in di_races[1:]:
+        relative_risk = float(relative_risk_df[relative_risk_df.index == CI][race].iloc[0])
+        di_RR_weighted_sum += relative_risk * pm_mortality_data_df_2020[race] / pm_mortality_data_df_2020['di_relevant_population']
+
+    pm_mortality_data_df_2020['di_RR_' + CI] = di_RR_weighted_sum
 
 
 
+# calculations!
+def di_mortality_function(pm_mortality_data_df, CI = 'middle'):
+	pm_mortality_data_df = pm_mortality_data_df.copy(deep = True) # full copy so changes don't happen to the inputted df
+
+	# divide by four because only three months of the year
+	# 1.08 is per 10µg/m^3 so we divide by 10
+	# real realtive risk as opposed to the relative risk function(concentration)
+	pm_mortality_data_df['real_relative_risk_' + CI] = pm_mortality_data_df['di_RR_' + CI] ** (pm_mortality_data_df['concentrat'] / 10 /4) 
+
+	# attributable fraction from relative risk
+	pm_mortality_data_df['AF'] = (pm_mortality_data_df['real_relative_risk_' + CI] - 1) / pm_mortality_data_df['real_relative_risk']
+
+	# attributable mortality using (tract population) * (tract all cause mortality rate over 25) * (RWC PM attributable fraction)
+	pm_mortality_data_df['Attributable_Mortality'] = pm_mortality_data_df['Total'] * pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
+
+	# rate (population not included)
+	pm_mortality_data_df['Attributable_Mortality_Rate'] = pm_mortality_data_df['overall_mortality_rate_over_25'] * pm_mortality_data_df['AF']
+
+	# printing total estimated attributable mortalities for domain (CONUS) for the given RR
+	print("Di CI:", CI, " - ", round(pm_mortality_data_df['Attributable_Mortality'].sum()))
+	return pm_mortality_data_df, pm_mortality_data_df[['Attributable_Mortality', 'Attributable_Mortality_Rate']]
+
+pm_mortality_data_df_2020_di, _ = di_mortality_function(pm_mortality_data_df_2020, CI = "middle")
+_, pm_mortality_data_df_2020_di[['Attributable_Mortality_lower', 'Attributable_Mortality_Rate_lower']] = di_mortality_function(pm_mortality_data_df_2020_di, CI = "lower")
+_, pm_mortality_data_df_2020_di[['Attributable_Mortality_upper', 'Attributable_Mortality_Rate_upper']] = di_mortality_function(pm_mortality_data_df_2020_di, CI = "upper")
+pm_mortality_data_df_2020_di.to_pickle('pm_mortality_data_df_2020_di.pkl')
+
+
+
+rwc_census_tract_baseline = import_rwc_shapefile(loc = 'census_tract_data/2016_rwc_census_tract_pm25.shp')
+
+pd.merge(rwc_census_tract_baseline[['GISJOIN', 'geometry']], pm_mortality_data_df_2020_di, on = "GISJOIN")
+
+
+### Define relative risks
+relative_risks = {
+    'CI': ["middle", "lower", "upper"],
+    'White': [1.063, 1.060, 1.065],
+    'Native_Hawaiian_Pacific_Islander': [1.073, 1.071, 1.075],
+    'Other':  [1.073, 1.071, 1.075],
+    'Two or More Races':  [1.073, 1.071, 1.075],
+    'Black': [1.208, 1.199, 1.217],
+    'Asian': [1.096, 1.075, 1.117],
+    'Hispanic': [1.116, 1.100, 1.133],
+    'American Indian': [1.100, 1.060, 1.140]
+    }
+
+relative_risk_df = pd.DataFrame(relative_risks).set_index("CI", drop = True)
+
+
+# === SETTINGS ===
+
+# --- Step 1: Aggregate different pop age by race census tract downloads into one DF
+input_dir = "population_by_age_by_race"  # folder with all CSVs (e.g. B01001A.csv, B01001B.csv, etc.)
+
+# Map from ACS table suffix to race
+race_dict = {
+    "B": "Black",
+    "C": "American Indian",
+    "D": "Asian",
+    "E": "Native_Hawaiian_Pacific_Islander",
+    "F": "Other", 
+    "G": "Two or More Races", 
+    "H": "White",
+    "I": "Hispanic"
+}
+
+# === DEFINE AGE GROUPS (indices for ACS table structure) ===
+age_groups = {
+    "Under_5":      [3, 18],
+    "5_to_9":       [4, 19],
+    "10_to_14":     [5, 20],
+    "15_to_17":     [6, 21],
+    "18_to_19":     [7, 22],
+    "20_to_24":     [8, 23],
+    "25_to_29":     [9, 24],
+    "30_to_34":     [10, 25],
+    "35_to_44":     [11, 26],
+    "45_to_54":     [12, 27],
+    "55_to_64":     [13, 28],
+    "65_to_74":     [14, 29],
+    "75_to_84":     [15, 30],
+    "85_and_over":  [16, 31]
+}
+
+import re
+import os
+
+# === FUNCTION: Convert GEOID to GISJOIN ===
+def geoid_to_gisjoin(geoid):
+    """Convert GEOID like '1400000US01001020100' → 'G0100010020100'"""
+    m = re.search(r'US(\d{2})(\d{3})(\d{6})', str(geoid))
+    if not m:
+        return None
+    state, county, tract = m.groups()
+    return f"G{state}0{county}0{tract}"
+
+# === MAIN LOOP ===
+all_races = []
+
+for file in os.listdir(input_dir):
+    if not file.endswith(".csv"):
+        continue
+
+    race_letter = re.search(r'B01001([A-Z])', file)
+    if not race_letter:
+        continue
+    race_letter = race_letter.group(1)
+    race_name = race_dict.get(race_letter, f"Race_{race_letter}")
+
+    print(f"Processing {file} as {race_name}...")
+
+    df = pd.read_csv(os.path.join(input_dir, file), skiprows=[1])  # skip metadata row
+
+    # Identify GEOID column
+    geoid_col = next((c for c in df.columns if "GEO_ID" in c.upper()), None)
+    if geoid_col is None:
+        raise ValueError(f"No GEO_ID column found in {file}")
+
+    # Convert all columns (except GEO_ID/NAME) to numeric safely
+    for col in df.columns:
+        if col not in [geoid_col, "NAME"]:
+            df[col] = pd.to_numeric(df[col], errors="coerce")
+
+    # Summarize population into consistent age bins (male + female)
+    for age_label, idxs in age_groups.items():
+        cols = [f"B01001{race_letter}_{i:03d}E" for i in idxs if f"B01001{race_letter}_{i:03d}E" in df.columns]
+        if cols:
+            df[age_label] = df[cols].sum(axis=1)
+
+    # Keep GEOID + summarized age columns
+    age_cols = list(age_groups.keys())
+    df_out = df[[geoid_col] + age_cols].copy()
+    df_out.rename(columns={geoid_col: "GEOID"}, inplace=True)
+    df_out["race"] = race_name
+
+    all_races.append(df_out)
+
+# === COMBINE ALL RACES ===
+pop_age_race = pd.concat(all_races, ignore_index=True)
+pop_age_race["GISJOIN"] = pop_age_race["GEOID"].apply(geoid_to_gisjoin)# === CREATE GISJOIN ===
+pop_age_race = pop_age_race[["GISJOIN", "GEOID", "race"] + list(age_groups.keys())] # === REORDER COLUMNS ===
+
+
+
+# --- Step 2: Aggregate merged_data to pop_age_race age bins ---
+import numpy as np
+
+age_map = {
+    "Under_5": ["0-5"],
+    "5_to_9": ["5-9"],
+    "10_to_14": ["10-14"],
+    "15_to_17": ["15-17"],
+    "18_to_19": ["18-19"],
+    "20_to_24": ["20-21", "22-24"],
+    "25_to_29": ["25-29"],
+    "30_to_34": ["30-34"],
+    "35_to_44": ["35-39", "40-44"],
+    "45_to_54": ["45-49", "50-54"],
+    "55_to_64": ["55-59", "60-64"],
+    "65_to_74": ["65-69", "70-74"],
+    "75_to_84": ["75-79", "80-84"],
+    "85_and_over": ["85+"]
+}
+
+# start with GISJOIN only
+mortality_data_agg = merged_data[["GISJOIN"]].copy()
+
+for broad, fine in age_map.items():
+    pop_cols  = [f"{a}_population" for a in fine]
+    mort_cols = [f"{a}_mortality"  for a in fine]
+    
+    # total population in that broad age bin
+    pop_sum = merged_data[pop_cols].sum(axis=1)
+    
+    # population-weighted average mortality
+    mort_weighted = (merged_data[pop_cols].values * merged_data[mort_cols].values).sum(axis=1) / pop_sum.replace(0, np.nan)
+    
+    # assign new columns
+    mortality_data_agg[f"{broad}_population"] = pop_sum
+    mortality_data_agg[f"{broad}_mortality"]  = mort_weighted
+
+
+# --- Step 3: Reshape mortality_data_agg to long format ---
+pop_cols  = [c for c in mortality_data_agg.columns if c.endswith("_population")]
+mort_cols = [c for c in mortality_data_agg.columns if c.endswith("_mortality")]
+
+# Melt to long form
+pop_long = mortality_data_agg.melt(id_vars="GISJOIN",
+                                   value_vars=pop_cols,
+                                   var_name="age_group",
+                                   value_name="total_population")
+mort_long = mortality_data_agg.melt(id_vars="GISJOIN",
+                                    value_vars=mort_cols,
+                                    var_name="age_group",
+                                    value_name="mortality_rate")
+
+# Clean up age group labels
+pop_long["age_group"]  = pop_long["age_group"].str.replace("_population", "", regex=False)
+mort_long["age_group"] = mort_long["age_group"].str.replace("_mortality", "", regex=False)
+
+# Merge population and mortality into one long table
+mortality_data_long = pop_long.merge(mort_long, on=["GISJOIN", "age_group"])
+mortality_data_long = mortality_data_long[["GISJOIN", "age_group", "total_population", "mortality_rate"]]
+mortality_data_long.head()
+
+# --- Step 4: Reshape pop_age_race to long and then wide ---
+
+# Melt so age groups become rows
+pop_race_long = pop_age_race.melt(
+    id_vars=["GISJOIN", "GEOID", "race"],
+    var_name="age_group",
+    value_name="race_population"
+)
+# Pivot to make each race its own column
+pop_race_wide = (
+    pop_race_long
+    .pivot_table(index=["GISJOIN", "age_group"], 
+                 columns="race", 
+                 values="race_population", 
+                 aggfunc="sum")
+    .reset_index()
+)
+# Clean column index after pivot
+pop_race_wide.columns.name = None
+pop_race_wide = pop_race_wide[["GISJOIN", "age_group"] + # final tidy ordering
+                               [c for c in pop_race_wide.columns if c not in ["GISJOIN", "age_group"]]]
+
+
+# --- Step 5: Merge mortality and race-specific populations ---
+mortality_age_race_df = mortality_data_long.merge(
+    pop_race_wide,
+    on=["GISJOIN", "age_group"],
+    how="left"
+)
+
+mortality_age_race_df.head()
+
+### --- Step 6: Merge in PM2.5 data ---
+mortality_age_race_df_pm = mortality_age_race_df.merge(
+    rwc_census_tract_2020[['GISJOIN', 'concentrat']],
+    on='GISJOIN',
+    how='left'
+)
+
+### --- Step 7: Calculate Di et al. weighted relative risk and attributable mortality ---
+
+def calc_attributable_mortality_over25(mortality_age_race_df_pm, relative_risks, ci="middle"):
+    """
+    Compute attributable mortality for age groups >=25 only.
+    """
+
+    # ---- 0. Keep only 25+ ----
+    df = mortality_age_race_df_pm[
+        mortality_age_race_df_pm["age_group"].isin(['25_to_29', '30_to_34', '35_to_44', '45_to_54',
+       '55_to_64', '65_to_74', '75_to_84', '85_and_over'])
+    ].copy()
+
+    # ---- 1. RR table ----
+    rr_df = pd.DataFrame(relative_risks).melt(
+        id_vars="CI",
+        var_name="race",
+        value_name="RR"
+    )
+    rr_ci = rr_df[rr_df["CI"] == ci][["race", "RR"]]
+
+    # ---- 2. Race columns ----
+    race_cols = [
+        'American Indian', 'Asian', 'Black', 'Hispanic',
+        'Native_Hawaiian_Pacific_Islander', 'Other',
+        'Two or More Races', 'White'
+    ]
+
+    # ---- 3. Reshape race populations long ----
+    df = df.melt(
+        id_vars=[
+            'GISJOIN', 'age_group', 'total_population',
+            'mortality_rate', 'concentrat'
+        ],
+        value_vars=race_cols,
+        var_name='race',
+        value_name='race_population'
+    )
+
+    # ---- 4. Merge RR ----
+    df = df.merge(rr_ci, on="race", how="left")
+
+    # ---- 5. Compute real RR ----
+    df["real_RR"] = df["RR"] ** (df["concentrat"] / 10 / 4)
+
+    # ---- 6. AF ----
+    df["AF"] = (df["real_RR"] - 1) / df["real_RR"]
+
+    # ---- 7. Attributable mortality ----
+    df["attributable_mort"] = (
+        df["race_population"] *
+        df["mortality_rate"] *
+        df["AF"]
+    )
+
+    df["attributable_rate"] = df["mortality_rate"] * df["AF"]
+
+    return df
+
+
+mort25_mid = calc_attributable_mortality_over25(mortality_age_race_df_pm, relative_risks, ci="middle")
+mort25_low = calc_attributable_mortality_over25(mortality_age_race_df_pm, relative_risks, ci="lower")
+mort25_high = calc_attributable_mortality_over25(mortality_age_race_df_pm, relative_risks, ci="upper")
+
+tract_low = mort25_low.groupby("GISJOIN")["attributable_mort"].sum().rename("Attributable_Mortality_lower")
+tract_mid = mort25_mid.groupby("GISJOIN")["attributable_mort"].sum().rename("Attributable_Mortality_middle")
+tract_up  = mort25_high.groupby("GISJOIN")["attributable_mort"].sum().rename("Attributable_Mortality_upper")
+
+mortality_by_tract = pd.concat([tract_low, tract_mid, tract_up], axis=1).reset_index()
+
+mortality_by_tract = pd.merge(mortality_by_tract, 
+                                              pm_mortality_data_df_2020[['GISJOIN', 'population_over_25']], 
+                                              on="GISJOIN", 
+                                              how="left")
+
+mortality_by_tract["Attributable_Mortality_Rate_lower"]  = (
+    mortality_by_tract["Attributable_Mortality_lower"]  / mortality_by_tract["population_over_25"] * 100_000
+)
+mortality_by_tract["Attributable_Mortality_Rate_middle"] = (
+    mortality_by_tract["Attributable_Mortality_middle"] / mortality_by_tract["population_over_25"] * 100_000
+)
+mortality_by_tract["Attributable_Mortality_Rate_upper"]  = (
+    mortality_by_tract["Attributable_Mortality_upper"]  / mortality_by_tract["population_over_25"] * 100_000
+)
+
+del mortality_by_tract['population_over_25']
+
+pm_mortality_data_df_2020_di_each_race =  pd.merge(rwc_census_tract_2020, merged_data, on = "GISJOIN")
+
+pm_mortality_data_df_2020_di_each_race = pm_mortality_data_df_2020_di_each_race.merge(
+    mortality_by_tract,
+    on="GISJOIN",
+    how="left"
+)
+
+pm_mortality_data_df_2020_di_each_race.to_pickle('pm_mortality_data_df_2020_di_each_race.pkl')
