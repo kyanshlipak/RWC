@@ -1,12 +1,10 @@
-#!/usr/bin/env python
-
 # -----------------
 # Step 2
 # -----------------
 # from step 1, get indices of the LCD latlon, which is used as an input to this code.
 # This code pulls out WRF data into csv files in the order of the LCD station data, which is then used as input to code 3. 
 
-#ERROR-- rain seems to be weird. check write out. plot rain variables
+
 
 # ---------------------------------------------------------------------------------------------------------
 # ~~~~~~ START USER INPUT ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

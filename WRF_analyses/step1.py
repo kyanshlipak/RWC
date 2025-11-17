@@ -1,7 +1,7 @@
-#!/bin/bash python3
+"""
+Validate WRF-CMAQ model output to NOAA Local Climatological Data (LCD) data
+"""
 
-# Stacy Montgomery, April 2019
-#Single wday WRF output
 
 # -----------------
 # Step 1
