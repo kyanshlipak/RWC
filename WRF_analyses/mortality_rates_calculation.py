@@ -51,14 +51,17 @@ def import_rwc_shapefile(loc = 'census_tract_data/2016_rwc_census_tract_pm25.shp
                        })
     
     rwc_census_tract_baseline['GEOID_x'] = rwc_census_tract_baseline['GEOID_x'].astype(int)
-    rwc_census_tract_baseline = rwc_census_tract_baseline.merge(EJ_index[['GEOID', 'SPL_EJI']], left_on='GEOID_x', right_on='GEOID', how='left')
+    #rwc_census_tract_baseline = rwc_census_tract_baseline.merge(EJ_index[['GEOID', 'SPL_EJI']], left_on='GEOID_x', right_on='GEOID', how='left')
     rwc_census_tract_baseline['COUNTYFP'] = rwc_census_tract_baseline['COUNTYFP'].astype(int)
     rwc_census_tract_baseline['STATEFP'] = rwc_census_tract_baseline['STATEFP'].astype(float)
     return rwc_census_tract_baseline
 
 # read the rwc census tract level pollution and population data
-rwc_census_tract_2020 = import_rwc_shapefile(loc = 'census_tract_data/2020_rwc_census_tract_pm25.shp')
-#rwc_census_tract_baseline = import_rwc_shapefile(loc = 'census_tract_data/2016_rwc_census_tract_pm25.shp')
+rwc_census_tract_2020 = import_rwc_shapefile(loc = '2020_rwc_census_tract_pm25.shp')  # RWC
+#rwc_census_tract_2020 = import_rwc_shapefile(loc = '2020_Total_census_tract_pm25.shp')  # total population impact
+
+
+rwc_census_tract_baseline = import_rwc_shapefile(loc = 'census_tract_data/2016_rwc_census_tract_pm25.shp')
 
 # Combined statistical area shapefile data
 cbsa = gpd.read_file('cbsa/tl_2019_us_cbsa.shp', engine="pyogrio")
@@ -89,6 +92,7 @@ def add_CBSA(rwc_census_tract_baseline, cbsa):
 
 # add CBSA data
 rwc_census_tract_2020 = add_CBSA(rwc_census_tract_2020, cbsa)
+rwc_census_tract_2020['concentrat'] = rwc_census_tract_2020['PM25_TOT']
 #rwc_census_tract_baseline = add_CBSA(rwc_census_tract_baseline, cbsa)
 
 #______________________________________________________________________________________
@@ -100,8 +104,7 @@ Next step is to read and clean/process the mortality data
 """
 
 # read our mortality data
-mortality_data = pd.read_csv("BenMAP_mortality.csv")
-
+mortality_data = pd.read_csv("health_data/BenMAP_mortality.csv")
 
 
 ###
@@ -172,26 +175,26 @@ age_data = pd.read_csv("nhgis_ages/nhgis0006_ds244_20195_tract.csv")
 
 # Define age range groups for summing, with column ranges for males and females
 age_ranges = {
-    '0-5': ['ALT0M003', 'ALT0M027'],
-    '5-9': ['ALT0M004', 'ALT0M028'],
-    '10-14': ['ALT0M005', 'ALT0M029'],
-    '15-17': ['ALT0M006', 'ALT0M030'],
-    '18-19': ['ALT0M007', 'ALT0M031'],
-    '20-21': ['ALT0M008', 'ALT0M009', 'ALT0M032', 'ALT0M033'],
-    '22-24': ['ALT0M010', 'ALT0M034'],
-    '25-29': ['ALT0M011', 'ALT0M035'],
-    '30-34': ['ALT0M012', 'ALT0M036'],
-    '35-39': ['ALT0M013', 'ALT0M037'],
-    '40-44': ['ALT0M014', 'ALT0M038'],
-    '45-49': ['ALT0M015', 'ALT0M039'],
-    '50-54': ['ALT0M016', 'ALT0M040'],
-    '55-59': ['ALT0M017', 'ALT0M041'],
-    '60-64': ['ALT0M018', 'ALT0M019', 'ALT0M042', 'ALT0M043'],
-    '65-69': ['ALT0M020', 'ALT0M021', 'ALT0M044', 'ALT0M045'],
-    '70-74': ['ALT0M022', 'ALT0M046'],
-    '75-79': ['ALT0M023', 'ALT0M047'],
-    '80-84': ['ALT0M024', 'ALT0M048'],
-    '85+': ['ALT0M025', 'ALT0M049']
+    '0-5': ['ALT0E003', 'ALT0E027'],
+    '5-9': ['ALT0E004', 'ALT0E028'],
+    '10-14': ['ALT0E005', 'ALT0E029'],
+    '15-17': ['ALT0E006', 'ALT0E030'],
+    '18-19': ['ALT0E007', 'ALT0E031'],
+    '20-21': ['ALT0E008', 'ALT0E009', 'ALT0E032', 'ALT0E033'],
+    '22-24': ['ALT0E010', 'ALT0E034'],
+    '25-29': ['ALT0E011', 'ALT0E035'],
+    '30-34': ['ALT0E012', 'ALT0E036'],
+    '35-39': ['ALT0E013', 'ALT0E037'],
+    '40-44': ['ALT0E014', 'ALT0E038'],
+    '45-49': ['ALT0E015', 'ALT0E039'],
+    '50-54': ['ALT0E016', 'ALT0E040'],
+    '55-59': ['ALT0E017', 'ALT0E041'],
+    '60-64': ['ALT0E018', 'ALT0E019', 'ALT0E042', 'ALT0E043'],
+    '65-69': ['ALT0E020', 'ALT0E021', 'ALT0E044', 'ALT0E045'],
+    '70-74': ['ALT0E022', 'ALT0E046'],
+    '75-79': ['ALT0E023', 'ALT0E047'],
+    '80-84': ['ALT0E024', 'ALT0E048'],
+    '85+': ['ALT0E025', 'ALT0E049']
 }
 
 # Calculate total population for each age range
@@ -208,17 +211,17 @@ for col in [
     "RES_ONLYA", "TRUSTA", "AIHHTLI", "AITSCEA", "ANRCA", "CBSAA", "CSAA", 
     "METDIVA", "NECTAA", "CNECTAA", "NECTADIVA", "UAA", "CDCURRA", "SLDUA", 
     "SLDLA", "ZCTA5A", "SUBMCDA", "SDELMA", "SDSECA", "SDUNIA", "PCI", 
-    "PUMAA", "GEOID", "BTTRA", "BTBGA", "NAME_E", "ALT0E001", "ALT0E002", 
-    "ALT0E003", "ALT0E004", "ALT0E005", "ALT0E006", "ALT0E007", "ALT0E008", 
-    "ALT0E009", "ALT0E010", "ALT0E011", "ALT0E012", "ALT0E013", "ALT0E014", 
-    "ALT0E015", "ALT0E016", "ALT0E017", "ALT0E018", "ALT0E019", "ALT0E020", 
-    "ALT0E021", "ALT0E022", "ALT0E023", "ALT0E024", "ALT0E025", "ALT0E026", 
-    "ALT0E027", "ALT0E028", "ALT0E029", "ALT0E030", "ALT0E031", "ALT0E032", 
-    "ALT0E033", "ALT0E034", "ALT0E035", "ALT0E036", "ALT0E037", "ALT0E038", 
-    "ALT0E039", "ALT0E040", "ALT0E041", "ALT0E042", "ALT0E043", "ALT0E044", 
-    "ALT0E045", "ALT0E046", "ALT0E047", "ALT0E048", "ALT0E049", "NAME_M", 
-    "ALT0M001", "ALT0M002", "ALT0M026"
-]:
+    "PUMAA", "GEOID", "BTTRA", "BTBGA", "NAME_E"]:# "ALT0E001", "ALT0E002", 
+    # "ALT0E003", "ALT0E004", "ALT0E005", "ALT0E006", "ALT0E007", "ALT0E008", 
+    # "ALT0E009", "ALT0E010", "ALT0E011", "ALT0E012", "ALT0E013", "ALT0E014", 
+    # "ALT0E015", "ALT0E016", "ALT0E017", "ALT0E018", "ALT0E019", "ALT0E020", 
+    # "ALT0E021", "ALT0E022", "ALT0E023", "ALT0E024", "ALT0E025", "ALT0E026", 
+    # "ALT0E027", "ALT0E028", "ALT0E029", "ALT0E030", "ALT0E031", "ALT0E032", 
+    # "ALT0E033", "ALT0E034", "ALT0E035", "ALT0E036", "ALT0E037", "ALT0E038", 
+    # "ALT0E039", "ALT0E040", "ALT0E041", "ALT0E042", "ALT0E043", "ALT0E044", 
+    # "ALT0E045", "ALT0E046", "ALT0E047", "ALT0E048", "ALT0E049", "NAME_M", 
+    # "ALT0M001", "ALT0M002", "ALT0M026"
+
     del age_data[col]
 
 
